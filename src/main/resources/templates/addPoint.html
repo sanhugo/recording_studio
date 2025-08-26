@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Add New Point</title>
+</head>
+<body>
+<h2>Добавить точку</h2>
+<form action="#" th:action="@{/admin/points/new}" th:object="${point}" method="post">
+    <p>Адрес: <input type="text" th:field="*{address}" /></p>
+    <p>Тип точки:
+        <select th:field="*{pointType}">
+            <option th:each="pointType : ${pointTypes}" th:value="${pointType}" th:text="${pointType}">Type</option>
+        </select>
+    </p>
+    <p><input type="submit" value="Add Point" /></p>
+</form>
+<div>   <a href="index.html">На главную</a></div>
+</body>
+</html>

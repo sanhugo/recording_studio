@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>User Appointments</title>
+</head>
+<body>
+<h1>Мои бронирования</h1>
+<div><a href="index.html">На главную</a></div>
+<table border="1">
+    <thead>
+    <tr>
+        <th>Адрес</th>
+        <th>Дата начала аренды</th>
+        <th>Дата окончания аренды</th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr th:each="appointment : ${appointments}">
+        <td th:text="${appointment.point.address}"></td>
+        <td th:text="${#temporals.format(appointment.startTime, 'dd.MM.yyyy HH:mm')}"></td>
+        <td th:text="${#temporals.format(appointment.endTime, 'dd.MM.yyyy HH:mm')}"></td>
+    </tr>
+    </tbody>
+</table>
+</body>
+</html>

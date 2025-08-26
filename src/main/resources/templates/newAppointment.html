@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <title>Appointment Form</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body>
+<h2>Бронирование</h2>
+<form id="appointmentForm" th:action="@{/appointment/create}" th:object="${appointment}" method="post">
+    <label for="appointmentType">Тип бронирования:</label>
+    <select id="appointmentType" name="type" onchange="loadPoints()">
+        <option value="RECORDING">Запись</option>
+        <option value="REPETITION">Репетиция</option>
+    </select><br><br>
+
+    <label for="pointSelect">Выберите Точку:</label>
+    <select id="pointSelect" name="point">
+        <!-- Опции будут добавлены динамически -->
+    </select><br><br>
+
+    <label for="startDateTime">Начало аренды:</label>
+    <input type="datetime-local" id="startDateTime" name="startTime" th:field="*{startTime}" onchange="updateButtonState()" min="" th:datetimeformat="'dd-MM-dyyyyTHH:mm'" required><br><br>
+
+    <label for="endDateTime">Окончание аренды</label>
+    <input type="datetime-local" id="endDateTime" name="endTime"  th:field="*{endTime}"  onchange="updateButtonState()" required><br><br>
+
+    <button type="submit" id="submitButton" disabled>Записаться</button>
+    <button type="button" onclick="checkTime()" id="checkButton" disabled>Проверить время</button> <!-- Добавляем кнопку "Проверить время" -->
+</form>
+<div id="timeStatus"></div>
+<div>  <a href="index.html">На главную</a></div>
+<script>
+    function loadPoints() {
+        var appointmentType = document.getElementById("appointmentType").value;
+        var xhr = new XMLHttpRequest();
+        xhr.open("GET", "/appointment/api/points/load?appointmentType=" + appointmentType, true);
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState === 4 && xhr.status === 200) {
+                var points = JSON.parse(xhr.responseText);
+                updatePointSelect(points);
+            }
+        };
+        xhr.send();
+    }
+
+    function updatePointSelect(points) {
+        var pointSelect = document.getElementById("pointSelect");
+        pointSelect.innerHTML = "";
+        points.forEach(function(point) {
+            var option = document.createElement("option");
+            option.value = point.id;
+            option.text = point.address;
+            pointSelect.appendChild(option);
+        });
+    }
+
+    function checkTime() {
+    var startTime = document.getElementById("startDateTime").value;
+    var endTime = document.getElementById("endDateTime").value;
+    var pointId = document.getElementById("pointSelect").value;
+
+    var xhr = new XMLHttpRequest();
+    xhr.open("POST", "/appointment/api/time/check", true);
+    xhr.setRequestHeader("Content-Type", "application/json;charset=UTF-8");
+    xhr.onreadystatechange = function() {
+        if (xhr.readyState === 4) {
+            if (xhr.status === 200) {
+                var response = xhr.responseText;
+                if (response === "{\"status\": \"ok\"}") {
+                    document.getElementById("timeStatus").innerText = "Time available"; // Время доступно
+                    document.getElementById("timeStatus").style.color = "green"; // Зелёный цвет
+                    document.getElementById("submitButton").disabled = false; // Делаем кнопку Submit активной
+                } else  {
+                    suggestNearestAvailableTime(startTime, endTime, pointId);
+                }
+            } else {
+                document.getElementById("timeStatus").innerText = "Error checking time"; // Ошибка при проверке времени
+                document.getElementById("timeStatus").style.color = "red"; // Красный цвет
+                document.getElementById("submitButton").disabled = true; // Делаем кнопку Submit неактивной
+            }
+        }
+    };
+
+    var data = JSON.stringify({ "startTime": startTime, "endTime": endTime, "pointId": pointId });
+    xhr.send(data);
+}
+
+function suggestNearestAvailableTime(startTime, endTime, pointId) {
+    var xhr = new XMLHttpRequest();
+    xhr.open("POST", "/appointment/api/time/suggest", true);
+    xhr.setRequestHeader("Content-Type", "application/json;charset=UTF-8");
+    xhr.onreadystatechange = function() {
+        if (xhr.readyState === 4 && xhr.status === 200) {
+            var suggestedTime = JSON.parse(xhr.responseText);
+            if (suggestedTime) {
+                document.getElementById("timeStatus").innerText = "Nearest available time: " + suggestedTime.startTime + " - " + suggestedTime.endTime;
+                document.getElementById("timeStatus").style.color = "blue";
+                document.getElementById("timeStatus").onclick = function() {
+                  document.getElementById("startDateTime").value = suggestedTime.startTime;
+                  document.getElementById("endDateTime").value = suggestedTime.endTime
+                  document.getElementById("submitButton").disabled = false;
+                };
+
+            } else {
+                document.getElementById("timeStatus").innerText = "No available time found"; // Нет доступного времени
+                document.getElementById("timeStatus").style.color = "red"; // Красный цвет
+                document.getElementById("submitButton").disabled = true; // Делаем кнопку Submit неактивной
+            }
+        }
+    };
+
+    var data = JSON.stringify({ "startTime": startTime, "endTime": endTime, "pointId": pointId });
+    xhr.send(data);
+}
+
+    function updateButtonState() {
+        var startTime = document.getElementById("startDateTime").value;
+        var endTime = document.getElementById("endDateTime").value;
+        if (startTime && endTime) {
+            document.getElementById("checkButton").disabled = false;
+        } else {
+            document.getElementById("checkButton").disabled = true;
+        }
+    }
+
+    document.getElementById("startDateTime").addEventListener("change", updateButtonState);
+    document.getElementById("endDateTime").addEventListener("change", updateButtonState);
+
+    var now = new Date();
+    var month = now.getMonth() + 1;
+    if (month < 10) {
+        month = "0" + month;
+    }
+    var day = now.getDate();
+    if (day < 10) {
+        day = "0" + day;
+    }
+    var hours = now.getHours();
+    if (hours < 10) {
+        hours = "0" + hours;
+    }
+    var minutes = now.getMinutes();
+    if (minutes < 10) {
+        minutes = "0" + minutes;
+    }
+    var currentDateTime = now.getFullYear() + "-" + month + "-" + day + "T" + hours + ":" + minutes;
+    document.getElementById("startDateTime").min = currentDateTime;
+    document.getElementById("endDateTime").min = currentDateTime;
+    loadPoints();
+</script>
+</body>
+</html>
